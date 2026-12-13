@@ -135,10 +135,18 @@ label{font-size:12px;color:#aaa}
  .card h2{font-size:21px}
  .top h2{font-size:17px}
 }
+
+#adminLogin{position:fixed;inset:0;background:#090909;z-index:100;display:flex;align-items:center;justify-content:center;padding:18px}
+#adminLogin .loginbox{width:min(100%,420px);background:#171717;border:1px solid #8d7139;border-radius:16px;padding:24px}
+#adminLogin h2{color:var(--gold);margin-top:0}
+#adminLogin p{color:#aaa;font-size:12px;line-height:1.8}
+body:not(.admin-ready) .sidebar,body:not(.admin-ready) .main{visibility:hidden}
+
 </style>
 </head>
 
 <body>
+<div id="adminLogin"><div class="loginbox"><h2>KERPIANO | دخول الإدارة</h2><p>سجّل الدخول بحساب الأدمن المضاف في Supabase.</p><form id="adminLoginForm"><label>البريد الإلكتروني</label><input id="adminEmail" type="email" autocomplete="username" required><label>كلمة المرور</label><input id="adminPassword" type="password" autocomplete="current-password" required><button class="btn gold" style="width:100%" type="submit">تسجيل الدخول</button><p id="loginError" role="alert"></p></form></div></div>
 
 <aside class="sidebar">
  <div class="logo">
@@ -269,287 +277,93 @@ label{font-size:12px;color:#aaa}
 
 <div id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script>
-const defaults = {
- categories:["الكريب","البيتزا","البروست","الفراخ المشوية","الحلويات","الإضافات"],
- products:[
-  {name:"كريب فراخ",price:120,category:"الكريب",image:""},
-  {name:"كريب ميكس",price:150,category:"الكريب",image:""},
-  {name:"بيتزا مارجريتا",price:130,category:"البيتزا",image:""},
-  {name:"بروست 4 قطع",price:180,category:"البروست",image:""}
- ],
- orders:[
-  {
-   id:1001,name:"أحمد محمد",phone:"01000000001",
-   governorate:"المنيا",area:"العدوة",village:"",
-   address:"شارع المركز - بجوار المحل",
-   payment:"كاش عند الاستلام",reference:"",
-   notes:"بدون شطة",
-   items:[
-    {name:"كريب فراخ",qty:2,price:120,extras:"جبنة إضافية"},
-    {name:"بطاطس",qty:1,price:30,extras:""}
-   ],
-   delivery:20,status:"جديد"
-  },
-  {
-   id:1002,name:"محمد علي",phone:"01000000002",
-   governorate:"المنيا",area:"مغاغة",village:"",
-   address:"وسط البلد",
-   payment:"فودافون كاش",reference:"123456",
-   notes:"",
-   items:[{name:"بيتزا مارجريتا",qty:1,price:130,extras:""}],
-   delivery:20,status:"جديد"
-  },
-  {
-   id:1003,name:"محمود حسن",phone:"01000000003",
-   governorate:"المنيا",area:"العدوة",village:"",
-   address:"شارع السوق",
-   payment:"كاش عند الاستلام",reference:"",
-   notes:"",
-   items:[{name:"بروست 4 قطع",qty:1,price:180,extras:""}],
-   delivery:20,status:"مكتمل"
-  }
- ],
- settings:{
-  name:"KERPIANO",
-  phone:"01103422594",
-  vodafone:"01103422594",
-  address:"محافظة المنيا - مركز العدوة",
-  welcome:"مش مجرد أكلة... دي حكاية طعم!",
-  areas:"العدوة، مغاغة، القرى المجاورة",
-  fee:0
- }
-};
 
-function load(key,fallback){
- try{
-  let x=localStorage.getItem("kerp_"+key);
-  return x?JSON.parse(x):JSON.parse(JSON.stringify(fallback));
- }catch(e){return JSON.parse(JSON.stringify(fallback))}
+const SUPABASE_URL='https://ywconhdklwlmrklurmih.supabase.co';
+const SUPABASE_KEY='sb_publishable_WJFrzw7L7eJRTJ6Baj38TA_BEMraGVr';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let data={categories:[],products:[],orders:[],settings:{}};
+let currentUser=null;
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function money(n){return Number(n||0).toLocaleString('en-US')+' ج'}
+function total(o){return (o.items||[]).reduce((s,x)=>s+Number(x.price||0)*Number(x.qty||1),0)+Number(o.delivery||0)}
+function toast(msg){let t=$('toast');t.textContent=msg;t.style.display='block';setTimeout(()=>t.style.display='none',2300)}
+function page(id,btn){document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');let names={dashboard:'لوحة القيادة',orders:'إدارة الطلبات',products:'إدارة المنتجات',categories:'أقسام المنيو',settings:'إعدادات المطعم'};$('title').textContent=names[id]}
+function statusClass(s){if(s==='جديد')return'new';if(s==='مرفوض')return'reject';if(s==='مكتمل')return'done';return'accept'}
+function mapOrder(o){return {id:o.id,order_number:o.order_number,name:o.customer_name,phone:o.phone,governorate:o.governorate,area:o.area,village:o.village,address:o.address,payment:o.payment_method,reference:o.payment_reference,notes:o.notes,items:Array.isArray(o.items)?o.items:[],delivery:Number(o.delivery_fee||0),status:o.status,created_at:o.created_at,total:Number(o.total||0)}}
+async function loadAll(){
+ const [c,p,o,s]=await Promise.all([
+  db.from('categories').select('*').order('created_at',{ascending:true}),
+  db.from('products').select('*').order('created_at',{ascending:false}),
+  db.from('orders').select('*').order('created_at',{ascending:false}),
+  db.from('restaurant_settings').select('*').eq('id',1).maybeSingle()
+ ]);
+ for(const r of [c,p,o,s])if(r.error)throw r.error;
+ data.categories=c.data||[];
+ data.products=(p.data||[]).map(x=>({...x,category:(data.categories.find(c=>c.id===x.category_id)||{}).name||'بدون قسم'}));
+ data.orders=(o.data||[]).map(mapOrder);
+ data.settings=s.data||{id:1,name:'KERPIANO',phone:'',vodafone:'',address:'',welcome:'',delivery_areas:'',delivery_fee:0};
+ renderOrders();renderProducts();renderCategories();fillSettings();
 }
-
-let data={
- categories:load("categories",defaults.categories),
- products:load("products",defaults.products),
- orders:load("orders",defaults.orders),
- settings:load("settings",defaults.settings)
-};
-
-function save(key){
- localStorage.setItem("kerp_"+key,JSON.stringify(data[key]));
-}
-
-function money(n){return Number(n||0).toLocaleString("en-US")+" ج"}
-
-function total(o){
- return (o.items||[]).reduce((s,x)=>s+x.price*x.qty,0)+(Number(o.delivery)||0);
-}
-
-function page(id,btn){
- document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
- document.getElementById(id).classList.add("active");
- document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
- btn.classList.add("active");
- let names={dashboard:"لوحة القيادة",orders:"إدارة الطلبات",products:"إدارة المنتجات",categories:"أقسام المنيو",settings:"إعدادات المطعم"};
- document.getElementById("title").textContent=names[id];
-}
-
-function toast(msg){
- let t=document.getElementById("toast");
- t.textContent=msg;t.style.display="block";
- setTimeout(()=>t.style.display="none",2300);
-}
-
-function statusClass(s){
- if(s==="جديد")return "new";
- if(s==="مرفوض")return "reject";
- if(s==="مكتمل")return "done";
- return "accept";
-}
-
 function renderOrders(){
- let html="";
- data.orders.forEach((o,i)=>{
- html+=`<tr>
- <td>#${o.id}</td>
- <td>${o.name}</td>
- <td>${o.phone}</td>
- <td>${money(total(o))}</td>
- <td>${o.payment}</td>
- <td><span class="badge ${statusClass(o.status)}">${o.status}</span></td>
- <td>
- <button class="btn gold" onclick="showDetails(${i})">عرض التفاصيل</button>
- <button class="btn green" onclick="changeStatus(${i},'مقبول')">قبول</button>
- <button class="btn gray" onclick="changeStatus(${i},'قيد التحضير')">تحضير</button>
- <button class="btn gray" onclick="changeStatus(${i},'خرج للتوصيل')">توصيل</button>
- <button class="btn green" onclick="changeStatus(${i},'مكتمل')">مكتمل</button>
- <button class="btn red" onclick="changeStatus(${i},'مرفوض')">رفض</button>
- </td></tr>`;
- });
- document.getElementById("ordersList").innerHTML=html||'<tr><td colspan="7">لا توجد طلبات</td></tr>';
-
- document.getElementById("recent").innerHTML=data.orders.slice(-5).reverse().map((o)=>{
- let i=data.orders.indexOf(o);
- return `<tr><td>#${o.id}</td><td>${o.name}</td><td>${money(total(o))}</td>
- <td>${o.status}</td><td><button class="btn gold" onclick="showDetails(${i})">التفاصيل</button></td></tr>`;
- }).join("");
-
- document.getElementById("count").textContent=data.orders.length;
- document.getElementById("pending").textContent=data.orders.filter(o=>o.status==="جديد").length;
- document.getElementById("completed").textContent=data.orders.filter(o=>o.status==="مكتمل").length;
- let rev=data.orders.filter(o=>o.status==="مكتمل").reduce((s,o)=>s+total(o),0);
- document.getElementById("revenue").textContent=money(rev);
+ const rows=data.orders.map((o,i)=>'<tr><td>#'+esc(o.order_number||String(o.id).slice(0,8))+'</td><td>'+esc(o.name)+'</td><td>'+esc(o.phone)+'</td><td>'+money(o.total||total(o))+'</td><td>'+esc(o.payment)+'</td><td><span class="badge '+statusClass(o.status)+'">'+esc(o.status)+'</span></td><td><button class="btn gold" onclick="showDetails('+i+')">عرض التفاصيل</button><button class="btn green" onclick="changeStatus('+i+',\'مقبول\')">قبول</button><button class="btn gray" onclick="changeStatus('+i+',\'قيد التحضير\')">تحضير</button><button class="btn gray" onclick="changeStatus('+i+',\'خرج للتوصيل\')">توصيل</button><button class="btn green" onclick="changeStatus('+i+',\'مكتمل\')">مكتمل</button><button class="btn red" onclick="changeStatus('+i+',\'مرفوض\')">رفض</button></td></tr>').join('');
+ $('ordersList').innerHTML=rows||'<tr><td colspan="7">لا توجد طلبات</td></tr>';
+ $('recent').innerHTML=data.orders.slice(0,5).map(o=>'<tr><td>#'+esc(o.order_number||String(o.id).slice(0,8))+'</td><td>'+esc(o.name)+'</td><td>'+money(o.total||total(o))+'</td><td>'+esc(o.status)+'</td><td><button class="btn gold" onclick="showDetailsById(\''+esc(o.id)+'\')">التفاصيل</button></td></tr>').join('');
+ $('count').textContent=data.orders.length;$('pending').textContent=data.orders.filter(o=>o.status==='جديد').length;$('completed').textContent=data.orders.filter(o=>o.status==='مكتمل').length;
+ $('revenue').textContent=money(data.orders.filter(o=>o.status==='مكتمل').reduce((s,o)=>s+Number(o.total||total(o)),0));
 }
-
+function showDetailsById(id){showDetails(data.orders.findIndex(o=>o.id===id))}
 function showDetails(i){
- let o=data.orders[i];
- let items=(o.items||[]).map(x=>`
- <div class="detailrow">
-  <span>${x.name} × ${x.qty}
-  ${x.extras?'<br><small>إضافات: '+x.extras+'</small>':''}</span>
-  <strong>${money(x.price*x.qty)}</strong>
- </div>`).join("");
-
- document.getElementById("detailsContent").innerHTML=`
- <div class="detailbox">
-  <h4>بيانات العميل</h4>
-  <div class="detailrow"><span>الاسم</span><b>${o.name}</b></div>
-  <div class="detailrow"><span>الهاتف</span><b>${o.phone}</b></div>
-  <div class="detailrow"><span>المحافظة</span><b>${o.governorate||"المنيا"}</b></div>
-  <div class="detailrow"><span>المركز</span><b>${o.area||""}</b></div>
-  ${o.village?`<div class="detailrow"><span>القرية</span><b>${o.village}</b></div>`:""}
-  <div class="detailrow"><span>العنوان بالتفصيل</span><b>${o.address}</b></div>
- </div>
- <div class="detailbox">
-  <h4>المنتجات المطلوبة</h4>
-  ${items||"لا توجد تفاصيل منتجات"}
- </div>
- <div class="detailbox">
-  <h4>بيانات الدفع</h4>
-  <div class="detailrow"><span>طريقة الدفع</span><b>${o.payment}</b></div>
-  ${o.reference?`<div class="detailrow"><span>رقم العملية</span><b>${o.reference}</b></div>`:""}
-  <div class="detailrow"><span>ملاحظات العميل</span><b>${o.notes||"لا توجد"}</b></div>
- </div>
- <div class="detailrow"><span>التوصيل</span><b>${money(o.delivery)}</b></div>
- <div class="total"><span>الإجمالي النهائي</span><span>${money(total(o))}</span></div>
- <p style="text-align:center;margin-top:15px;color:#aaa">حالة الطلب: ${o.status}</p>
- <button class="btn green" onclick="changeStatus(${i},'مقبول');closeDetails()">قبول الطلب</button>
- <button class="btn red" onclick="changeStatus(${i},'مرفوض');closeDetails()">رفض الطلب</button>
- `;
- document.getElementById("detailsModal").classList.add("show");
+ const o=data.orders[i];if(!o)return;
+ const items=(o.items||[]).map(x=>'<div class="detailrow"><span>'+esc(x.name)+' × '+esc(x.qty)+'</span><strong>'+money(Number(x.price)*Number(x.qty))+'</strong></div>').join('');
+ $('detailsContent').innerHTML='<div class="detailbox"><h4>بيانات العميل</h4><div class="detailrow"><span>الاسم</span><b>'+esc(o.name)+'</b></div><div class="detailrow"><span>الهاتف</span><b>'+esc(o.phone)+'</b></div><div class="detailrow"><span>المحافظة</span><b>'+esc(o.governorate||'المنيا')+'</b></div><div class="detailrow"><span>المركز</span><b>'+esc(o.area)+'</b></div><div class="detailrow"><span>القرية</span><b>'+esc(o.village)+'</b></div><div class="detailrow"><span>العنوان</span><b>'+esc(o.address)+'</b></div></div><div class="detailbox"><h4>المنتجات المطلوبة</h4>'+items+'</div><div class="detailbox"><h4>بيانات الدفع</h4><div class="detailrow"><span>طريقة الدفع</span><b>'+esc(o.payment)+'</b></div><div class="detailrow"><span>رقم العملية</span><b>'+esc(o.reference)+'</b></div><div class="detailrow"><span>ملاحظات</span><b>'+esc(o.notes||'لا توجد')+'</b></div></div><div class="detailrow"><span>التوصيل</span><b>'+money(o.delivery)+'</b></div><div class="total"><span>الإجمالي النهائي</span><span>'+money(o.total||total(o))+'</span></div><p style="text-align:center;margin-top:15px;color:#aaa">حالة الطلب: '+esc(o.status)+'</p><button class="btn green" onclick="changeStatus('+i+',\'مقبول\');closeDetails()">قبول الطلب</button><button class="btn red" onclick="changeStatus('+i+',\'مرفوض\');closeDetails()">رفض الطلب</button>';
+ $('detailsModal').classList.add('show');
 }
-
-function closeDetails(){
- document.getElementById("detailsModal").classList.remove("show");
-}
-
-function changeStatus(i,s){
- data.orders[i].status=s;
- save("orders");
- renderOrders();
- toast("تم تحديث حالة الطلب");
-}
-
+function closeDetails(){$('detailsModal').classList.remove('show')}
+async function changeStatus(i,s){const o=data.orders[i];if(!o)return;const {error}=await db.from('orders').update({status:s}).eq('id',o.id);if(error)return toast('تعذر تحديث الطلب: '+error.message);o.status=s;renderOrders();toast('تم تحديث حالة الطلب');}
 function renderProducts(){
- document.getElementById("productsList").innerHTML=data.products.map((p,i)=>`
- <div class="product">
- <div>
- <strong>${p.name}</strong><br>
- <small>${p.category} - ${money(p.price)}</small>
- </div>
- <div>
- <button class="btn gold" onclick="editProduct(${i})">تعديل</button>
- <button class="btn red" onclick="deleteProduct(${i})">حذف</button>
- </div>
- </div>`).join("")||"لا توجد منتجات";
- document.getElementById("pcat").innerHTML=data.categories.map(c=>`<option>${c}</option>`).join("");
+ $('productsList').innerHTML=data.products.map((p,i)=>'<div class="product"><div><strong>'+esc(p.name)+'</strong><br><small>'+esc(p.category)+' - '+money(p.price)+(p.available?'':' - غير متاح')+'</small></div><div><button class="btn gold" onclick="editProduct('+i+')">تعديل</button><button class="btn red" onclick="deleteProduct('+i+')">حذف</button></div></div>').join('')||'لا توجد منتجات';
+ $('pcat').innerHTML=data.categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
 }
-
-function addProduct(){
- let name=document.getElementById("pname").value.trim();
- let price=Number(document.getElementById("pprice").value);
- let category=document.getElementById("pcat").value;
- let image=document.getElementById("pimage").value.trim();
- if(!name||price<=0)return toast("اكتب اسم المنتج والسعر");
- data.products.push({name,price,category,image});
- save("products");renderProducts();
- document.getElementById("pname").value="";
- document.getElementById("pprice").value="";
- document.getElementById("pimage").value="";
- toast("تمت إضافة المنتج");
+async function addProduct(){
+ const name=$('pname').value.trim(),price=Number($('pprice').value),category_id=$('pcat').value,image=$('pimage').value.trim();
+ if(!name||price<=0||!category_id)return toast('اكتب اسم المنتج والسعر واختر القسم');
+ const {error}=await db.from('products').insert({name,price,category_id,image,available:true});
+ if(error)return toast('تعذرت إضافة المنتج: '+error.message);
+ $('pname').value='';$('pprice').value='';$('pimage').value='';await loadAll();toast('تمت إضافة المنتج');
 }
-
-function editProduct(i){
- let p=data.products[i];
- let name=prompt("اسم المنتج",p.name);
- if(name===null)return;
- let price=prompt("السعر",p.price);
- if(price===null)return;
- let category=prompt("القسم",p.category);
- if(category===null)return;
- let image=prompt("رابط الصورة",p.image||"");
- data.products[i]={name,price:Number(price),category,image};
- save("products");renderProducts();toast("تم تعديل المنتج");
+async function editProduct(i){
+ const p=data.products[i];let name=prompt('اسم المنتج',p.name);if(name===null)return;let price=prompt('السعر',p.price);if(price===null)return;let cat=prompt('اسم القسم',p.category);if(cat===null)return;let image=prompt('رابط الصورة',p.image||'');if(image===null)return;
+ const category=data.categories.find(c=>c.name===cat)||data.categories.find(c=>c.id===p.category_id);if(!category)return toast('القسم غير موجود');
+ const {error}=await db.from('products').update({name:name.trim(),price:Number(price),category_id:category.id,image}).eq('id',p.id);
+ if(error)return toast('تعذر تعديل المنتج: '+error.message);await loadAll();toast('تم تعديل المنتج');
 }
-
-function deleteProduct(i){
- if(!confirm("هل تريد حذف المنتج؟"))return;
- data.products.splice(i,1);
- save("products");renderProducts();toast("تم حذف المنتج");
-}
-
+async function deleteProduct(i){const p=data.products[i];if(!confirm('هل تريد حذف المنتج؟'))return;const {error}=await db.from('products').delete().eq('id',p.id);if(error)return toast('تعذر حذف المنتج: '+error.message);await loadAll();toast('تم حذف المنتج')}
 function renderCategories(){
- document.getElementById("categoryList").innerHTML=data.categories.map((c,i)=>`
- <div class="product">
- <strong>${c}</strong>
- <button class="btn red" onclick="deleteCategory(${i})">حذف القسم</button>
- </div>`).join("");
- document.getElementById("pcat").innerHTML=data.categories.map(c=>`<option>${c}</option>`).join("");
+ $('categoryList').innerHTML=data.categories.map((c,i)=>'<div class="product"><strong>'+esc(c.name)+'</strong><button class="btn red" onclick="deleteCategory('+i+')">حذف القسم</button></div>').join('')||'لا توجد أقسام';
+ $('pcat').innerHTML=data.categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
 }
-
-function addCategory(){
- let c=document.getElementById("newCategory").value.trim();
- if(!c)return toast("اكتب اسم القسم");
- if(data.categories.includes(c))return toast("القسم موجود بالفعل");
- data.categories.push(c);save("categories");
- document.getElementById("newCategory").value="";
- renderCategories();toast("تمت إضافة القسم");
+async function addCategory(){const name=$('newCategory').value.trim();if(!name)return toast('اكتب اسم القسم');const {error}=await db.from('categories').insert({name});if(error)return toast('تعذرت إضافة القسم: '+error.message);$('newCategory').value='';await loadAll();toast('تمت إضافة القسم')}
+async function deleteCategory(i){const c=data.categories[i];if(!confirm('حذف القسم؟'))return;const {error}=await db.from('categories').delete().eq('id',c.id);if(error)return toast('تعذر حذف القسم: '+error.message);await loadAll();toast('تم حذف القسم')}
+function fillSettings(){const s=data.settings;$('sname').value=s.name||'';$('sphone').value=s.phone||'';$('svodafone').value=s.vodafone||'';$('saddress').value=s.address||'';$('swelcome').value=s.welcome||'';$('areas').value=s.delivery_areas||'';$('deliveryFee').value=s.delivery_fee??0}
+async function saveSettings(){
+ const row={id:1,name:$('sname').value.trim(),phone:$('sphone').value.trim(),vodafone:$('svodafone').value.trim(),address:$('saddress').value.trim(),welcome:$('swelcome').value,delivery_areas:$('areas').value,delivery_fee:Number($('deliveryFee').value||0),updated_at:new Date().toISOString()};
+ const {error}=await db.from('restaurant_settings').upsert(row,{onConflict:'id'});if(error)return toast('تعذر حفظ الإعدادات: '+error.message);data.settings=row;toast('تم حفظ الإعدادات في قاعدة البيانات');
 }
-
-function deleteCategory(i){
- if(!confirm("حذف القسم؟"))return;
- data.categories.splice(i,1);save("categories");
- renderCategories();toast("تم حذف القسم");
+async function signOutAdmin(){await db.auth.signOut();location.reload()}
+async function enterAdmin(session){
+ if(!session)return false;
+ const user=session.user;
+ if(!user||!user.app_metadata||user.app_metadata.role!=='admin'){await db.auth.signOut();$('loginError').textContent='هذا الحساب ليس لديه صلاحية الأدمن.';return false}
+ currentUser=user;document.body.classList.add('admin-ready');$('adminLogin').style.display='none';
+ try{await loadAll();return true}catch(e){$('adminLogin').style.display='flex';document.body.classList.remove('admin-ready');$('loginError').textContent='تعذر تحميل البيانات: '+e.message;return false}
 }
+$('adminLoginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='جارٍ تسجيل الدخول...';const {data:res,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});if(error){$('loginError').textContent='تعذر تسجيل الدخول: '+error.message;return}await enterAdmin(res.session)});
+(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await enterAdmin(session)})();
+db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){document.body.classList.remove('admin-ready');$('adminLogin').style.display='flex'}});
 
-function fillSettings(){
- let s=data.settings;
- document.getElementById("sname").value=s.name;
- document.getElementById("sphone").value=s.phone;
- document.getElementById("svodafone").value=s.vodafone;
- document.getElementById("saddress").value=s.address;
- document.getElementById("swelcome").value=s.welcome;
- document.getElementById("areas").value=s.areas;
- document.getElementById("deliveryFee").value=s.fee;
-}
-
-function saveSettings(){
- data.settings={
-  name:document.getElementById("sname").value,
-  phone:document.getElementById("sphone").value,
-  vodafone:document.getElementById("svodafone").value,
-  address:document.getElementById("saddress").value,
-  welcome:document.getElementById("swelcome").value,
-  areas:document.getElementById("areas").value,
-  fee:Number(document.getElementById("deliveryFee").value)
- };
- save("settings");toast("تم حفظ الإعدادات على هذا الجهاز");
-}
-
-renderOrders();
-renderProducts();
-renderCategories();
-fillSettings();
 </script>
 
 </body>
