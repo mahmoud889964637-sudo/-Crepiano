@@ -361,7 +361,12 @@ async function enterAdmin(session){
  try{await loadAll();return true}catch(e){$('adminLogin').style.display='flex';document.body.classList.remove('admin-ready');$('loginError').textContent='تعذر تحميل البيانات: '+e.message;return false}
 }
 $('adminLoginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='جارٍ تسجيل الدخول...';const {data:res,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});if(error){$('loginError').textContent='تعذر تسجيل الدخول: '+error.message;return}await enterAdmin(res.session)});
-(async()=>{const {data:{session}}=await db.auth.getSession();if(session)await enterAdmin(session)})();
+(async()=>{
+  const {data:{session}}=await db.auth.getSession();
+  if(session) await db.auth.signOut({scope:'local'});
+  document.body.classList.remove('admin-ready');
+  $('adminLogin').style.display='flex';
+ })();
 db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){document.body.classList.remove('admin-ready');$('adminLogin').style.display='flex'}});
 
 </script>
