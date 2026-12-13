@@ -1,1 +1,556 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KERPIANO - Owner Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090909;color:#fff;font-family:Cairo,sans-serif}
+:root{--gold:#d5ad55;--red:#9b2929;--panel:#171717;--border:#303030}
+button,input,select,textarea{font-family:inherit}
+button{cursor:pointer}
+.sidebar{
+ position:fixed;right:0;top:0;bottom:0;width:245px;
+ background:#111;border-left:1px solid var(--border);
+ padding:22px 14px;z-index:5
+}
+.logo{text-align:center;padding:15px 0 30px}
+.logo h1{margin:0;color:var(--gold);font-size:27px;letter-spacing:3px}
+.logo p{color:#777;font-size:10px;margin:0}
+.nav button{
+ width:100%;padding:13px 15px;margin:4px 0;
+ border:0;background:transparent;color:#aaa;
+ text-align:right;border-radius:9px;font-size:13px
+}
+.nav button.active,.nav button:hover{
+ background:#302719;color:var(--gold);
+ border-right:3px solid var(--gold)
+}
+.main{margin-right:245px;padding:25px;min-height:100vh}
+.top{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:10px;flex-wrap:wrap;margin-bottom:25px
+}
+.top h2{font-size:22px;margin:0}
+.owner{color:var(--gold);font-size:12px}
+.section{display:none}
+.section.active{display:block}
+.cards{
+ display:grid;grid-template-columns:repeat(4,1fr);
+ gap:14px;margin-bottom:22px
+}
+.card,.panel{
+ background:var(--panel);border:1px solid var(--border);
+ border-radius:14px;padding:20px
+}
+.card small{color:#aaa}
+.card h2{color:var(--gold);font-size:27px;margin:8px 0 0}
+.card p{font-size:11px;color:#777;margin:0}
+.panel{margin-bottom:20px}
+.panel h3{color:var(--gold);margin:0 0 18px;font-size:16px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{
+ padding:12px 9px;text-align:right;
+ border-bottom:1px solid #303030;font-size:12px
+}
+th{color:var(--gold)}
+.btn{
+ padding:8px 12px;border:0;border-radius:7px;
+ font-size:11px;margin:2px
+}
+.gold{background:var(--gold);color:#111;font-weight:bold}
+.green{background:#176b3b;color:white}
+.red{background:#8c2929;color:white}
+.gray{background:#333;color:white}
+.badge{padding:5px 9px;border-radius:20px;font-size:10px}
+.new{background:#554019;color:#ffda82}
+.accept{background:#174b31;color:#7bdfa1}
+.reject{background:#521e1e;color:#ff9292}
+.done{background:#173b50;color:#8fd9ff}
+input,select,textarea{
+ width:100%;padding:12px;margin:7px 0 15px;
+ background:#0d0d0d;color:white;
+ border:1px solid #383838;border-radius:8px;outline:none
+}
+label{font-size:12px;color:#aaa}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.product{
+ display:flex;justify-content:space-between;align-items:center;
+ gap:10px;background:#222;padding:13px;border-radius:10px;
+ margin:8px 0
+}
+.product strong{color:var(--gold)}
+.product small{color:#999}
+.modal{
+ display:none;position:fixed;inset:0;
+ background:#000d;z-index:20;
+ align-items:center;justify-content:center;padding:15px
+}
+.modal.show{display:flex}
+.modalbox{
+ background:#171717;border:1px solid #8d7139;
+ border-radius:15px;padding:22px;width:100%;
+ max-width:650px;max-height:90vh;overflow:auto
+}
+.modalhead{display:flex;justify-content:space-between;align-items:center}
+.modalhead h3{color:var(--gold)}
+.close{background:#852828;color:white;border:0;border-radius:7px;padding:7px 12px}
+.detailbox{
+ background:#222;border-radius:10px;padding:14px;margin:10px 0
+}
+.detailbox h4{color:var(--gold);margin:0 0 10px}
+.detailrow{
+ display:flex;justify-content:space-between;
+ gap:10px;padding:7px 0;border-bottom:1px solid #333;
+ font-size:12px
+}
+.total{
+ background:#302719;color:var(--gold);
+ padding:15px;border-radius:10px;
+ display:flex;justify-content:space-between;font-weight:bold
+}
+#toast{
+ position:fixed;bottom:20px;left:20px;
+ background:var(--gold);color:#111;
+ padding:12px 18px;border-radius:9px;
+ display:none;z-index:30;font-size:13px
+}
+.note{font-size:11px;color:#888;line-height:1.8}
+@media(max-width:850px){
+ .sidebar{width:70px;padding:12px 6px}
+ .logo h1{font-size:11px;letter-spacing:0}
+ .logo p{display:none}
+ .nav button{text-align:center;font-size:0;padding:13px 2px}
+ .nav button:first-letter{font-size:19px}
+ .main{margin-right:70px;padding:13px}
+ .cards{grid-template-columns:1fr 1fr}
+}
+@media(max-width:500px){
+ .formgrid{grid-template-columns:1fr}
+ .card{padding:12px}
+ .card h2{font-size:21px}
+ .top h2{font-size:17px}
+}
+</style>
+</head>
+
+<body>
+
+<aside class="sidebar">
+ <div class="logo">
+  <h1>KERPIANO</h1>
+  <p>OWNER CONTROL PANEL</p>
+ </div>
+ <div class="nav">
+  <button class="active" onclick="page('dashboard',this)">📊 الرئيسية</button>
+  <button onclick="page('orders',this)">🛵 الطلبات</button>
+  <button onclick="page('products',this)">🍕 المنتجات</button>
+  <button onclick="page('categories',this)">📂 الأقسام</button>
+  <button onclick="page('settings',this)">⚙️ الإعدادات</button>
+ </div>
+</aside>
+
+<main class="main">
+
+<div class="top">
+ <h2 id="title">لوحة القيادة</h2>
+ <div class="owner">👑 KERPIANO | OWNER</div>
+</div>
+
+<!-- الرئيسية -->
+<section class="section active" id="dashboard">
+ <div class="cards">
+  <div class="card"><small>إجمالي الطلبات</small><h2 id="count">0</h2><p>كل الطلبات</p></div>
+  <div class="card"><small>طلبات جديدة</small><h2 id="pending">0</h2><p>تحتاج متابعة</p></div>
+  <div class="card"><small>طلبات مكتملة</small><h2 id="completed">0</h2><p>تم تسليمها</p></div>
+  <div class="card"><small>إجمالي المبيعات</small><h2 id="revenue">0</h2><p>جنيه مصري</p></div>
+ </div>
+
+ <div class="panel">
+  <h3>أحدث الطلبات</h3>
+  <div class="tablewrap">
+   <table>
+    <thead><tr><th>رقم الطلب</th><th>العميل</th><th>الإجمالي</th><th>الحالة</th><th>التفاصيل</th></tr></thead>
+    <tbody id="recent"></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<!-- الطلبات -->
+<section class="section" id="orders">
+ <div class="panel">
+  <h3>جميع طلبات العملاء</h3>
+  <div class="tablewrap">
+   <table>
+    <thead>
+     <tr>
+      <th>رقم الطلب</th><th>العميل</th><th>الهاتف</th>
+      <th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>التحكم</th>
+     </tr>
+    </thead>
+    <tbody id="ordersList"></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<!-- المنتجات -->
+<section class="section" id="products">
+ <div class="panel">
+  <h3>إضافة منتج جديد</h3>
+  <div class="formgrid">
+   <div><label>اسم المنتج</label><input id="pname" placeholder="اسم المنتج"></div>
+   <div><label>السعر</label><input id="pprice" type="number" placeholder="السعر بالجنيه"></div>
+   <div><label>القسم</label><select id="pcat"></select></div>
+   <div><label>رابط الصورة</label><input id="pimage" placeholder="رابط الصورة (اختياري)"></div>
+  </div>
+  <button class="btn gold" onclick="addProduct()">إضافة المنتج</button>
+ </div>
+ <div class="panel">
+  <h3>قائمة المنتجات</h3>
+  <div id="productsList"></div>
+ </div>
+</section>
+
+<!-- الأقسام -->
+<section class="section" id="categories">
+ <div class="panel">
+  <h3>إدارة أقسام المنيو</h3>
+  <input id="newCategory" placeholder="اسم القسم الجديد">
+  <button class="btn gold" onclick="addCategory()">إضافة القسم</button>
+  <div id="categoryList"></div>
+ </div>
+</section>
+
+<!-- الإعدادات -->
+<section class="section" id="settings">
+ <div class="panel">
+  <h3>بيانات المطعم</h3>
+  <label>اسم المطعم</label>
+  <input id="sname">
+  <label>رقم واتساب استقبال الطلبات</label>
+  <input id="sphone">
+  <label>رقم فودافون كاش</label>
+  <input id="svodafone">
+  <label>عنوان المطعم</label>
+  <input id="saddress">
+  <label>رسالة الترحيب</label>
+  <textarea id="swelcome"></textarea>
+  <button class="btn gold" onclick="saveSettings()">حفظ الإعدادات</button>
+ </div>
+
+ <div class="panel">
+  <h3>إعدادات التوصيل</h3>
+  <label>مناطق التوصيل</label>
+  <textarea id="areas">العدوة، مغاغة، القرى المجاورة</textarea>
+  <label>رسوم التوصيل</label>
+  <input id="deliveryFee" type="number" value="0">
+  <button class="btn gold" onclick="saveSettings()">حفظ الإعدادات</button>
+ </div>
+</section>
+
+</main>
+
+<!-- نافذة تفاصيل الطلب -->
+<div class="modal" id="detailsModal">
+ <div class="modalbox">
+  <div class="modalhead">
+   <h3>تفاصيل الطلب</h3>
+   <button class="close" onclick="closeDetails()">إغلاق</button>
+  </div>
+  <div id="detailsContent"></div>
+ </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const defaults = {
+ categories:["الكريب","البيتزا","البروست","الفراخ المشوية","الحلويات","الإضافات"],
+ products:[
+  {name:"كريب فراخ",price:120,category:"الكريب",image:""},
+  {name:"كريب ميكس",price:150,category:"الكريب",image:""},
+  {name:"بيتزا مارجريتا",price:130,category:"البيتزا",image:""},
+  {name:"بروست 4 قطع",price:180,category:"البروست",image:""}
+ ],
+ orders:[
+  {
+   id:1001,name:"أحمد محمد",phone:"01000000001",
+   governorate:"المنيا",area:"العدوة",village:"",
+   address:"شارع المركز - بجوار المحل",
+   payment:"كاش عند الاستلام",reference:"",
+   notes:"بدون شطة",
+   items:[
+    {name:"كريب فراخ",qty:2,price:120,extras:"جبنة إضافية"},
+    {name:"بطاطس",qty:1,price:30,extras:""}
+   ],
+   delivery:20,status:"جديد"
+  },
+  {
+   id:1002,name:"محمد علي",phone:"01000000002",
+   governorate:"المنيا",area:"مغاغة",village:"",
+   address:"وسط البلد",
+   payment:"فودافون كاش",reference:"123456",
+   notes:"",
+   items:[{name:"بيتزا مارجريتا",qty:1,price:130,extras:""}],
+   delivery:20,status:"جديد"
+  },
+  {
+   id:1003,name:"محمود حسن",phone:"01000000003",
+   governorate:"المنيا",area:"العدوة",village:"",
+   address:"شارع السوق",
+   payment:"كاش عند الاستلام",reference:"",
+   notes:"",
+   items:[{name:"بروست 4 قطع",qty:1,price:180,extras:""}],
+   delivery:20,status:"مكتمل"
+  }
+ ],
+ settings:{
+  name:"KERPIANO",
+  phone:"01103422594",
+  vodafone:"01103422594",
+  address:"محافظة المنيا - مركز العدوة",
+  welcome:"مش مجرد أكلة... دي حكاية طعم!",
+  areas:"العدوة، مغاغة، القرى المجاورة",
+  fee:0
+ }
+};
+
+function load(key,fallback){
+ try{
+  let x=localStorage.getItem("kerp_"+key);
+  return x?JSON.parse(x):JSON.parse(JSON.stringify(fallback));
+ }catch(e){return JSON.parse(JSON.stringify(fallback))}
+}
+
+let data={
+ categories:load("categories",defaults.categories),
+ products:load("products",defaults.products),
+ orders:load("orders",defaults.orders),
+ settings:load("settings",defaults.settings)
+};
+
+function save(key){
+ localStorage.setItem("kerp_"+key,JSON.stringify(data[key]));
+}
+
+function money(n){return Number(n||0).toLocaleString("en-US")+" ج"}
+
+function total(o){
+ return (o.items||[]).reduce((s,x)=>s+x.price*x.qty,0)+(Number(o.delivery)||0);
+}
+
+function page(id,btn){
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+ document.getElementById(id).classList.add("active");
+ document.querySelectorAll(".nav button").forEach(x=>x.classList.remove("active"));
+ btn.classList.add("active");
+ let names={dashboard:"لوحة القيادة",orders:"إدارة الطلبات",products:"إدارة المنتجات",categories:"أقسام المنيو",settings:"إعدادات المطعم"};
+ document.getElementById("title").textContent=names[id];
+}
+
+function toast(msg){
+ let t=document.getElementById("toast");
+ t.textContent=msg;t.style.display="block";
+ setTimeout(()=>t.style.display="none",2300);
+}
+
+function statusClass(s){
+ if(s==="جديد")return "new";
+ if(s==="مرفوض")return "reject";
+ if(s==="مكتمل")return "done";
+ return "accept";
+}
+
+function renderOrders(){
+ let html="";
+ data.orders.forEach((o,i)=>{
+ html+=`<tr>
+ <td>#${o.id}</td>
+ <td>${o.name}</td>
+ <td>${o.phone}</td>
+ <td>${money(total(o))}</td>
+ <td>${o.payment}</td>
+ <td><span class="badge ${statusClass(o.status)}">${o.status}</span></td>
+ <td>
+ <button class="btn gold" onclick="showDetails(${i})">عرض التفاصيل</button>
+ <button class="btn green" onclick="changeStatus(${i},'مقبول')">قبول</button>
+ <button class="btn gray" onclick="changeStatus(${i},'قيد التحضير')">تحضير</button>
+ <button class="btn gray" onclick="changeStatus(${i},'خرج للتوصيل')">توصيل</button>
+ <button class="btn green" onclick="changeStatus(${i},'مكتمل')">مكتمل</button>
+ <button class="btn red" onclick="changeStatus(${i},'مرفوض')">رفض</button>
+ </td></tr>`;
+ });
+ document.getElementById("ordersList").innerHTML=html||'<tr><td colspan="7">لا توجد طلبات</td></tr>';
+
+ document.getElementById("recent").innerHTML=data.orders.slice(-5).reverse().map((o)=>{
+ let i=data.orders.indexOf(o);
+ return `<tr><td>#${o.id}</td><td>${o.name}</td><td>${money(total(o))}</td>
+ <td>${o.status}</td><td><button class="btn gold" onclick="showDetails(${i})">التفاصيل</button></td></tr>`;
+ }).join("");
+
+ document.getElementById("count").textContent=data.orders.length;
+ document.getElementById("pending").textContent=data.orders.filter(o=>o.status==="جديد").length;
+ document.getElementById("completed").textContent=data.orders.filter(o=>o.status==="مكتمل").length;
+ let rev=data.orders.filter(o=>o.status==="مكتمل").reduce((s,o)=>s+total(o),0);
+ document.getElementById("revenue").textContent=money(rev);
+}
+
+function showDetails(i){
+ let o=data.orders[i];
+ let items=(o.items||[]).map(x=>`
+ <div class="detailrow">
+  <span>${x.name} × ${x.qty}
+  ${x.extras?'<br><small>إضافات: '+x.extras+'</small>':''}</span>
+  <strong>${money(x.price*x.qty)}</strong>
+ </div>`).join("");
+
+ document.getElementById("detailsContent").innerHTML=`
+ <div class="detailbox">
+  <h4>بيانات العميل</h4>
+  <div class="detailrow"><span>الاسم</span><b>${o.name}</b></div>
+  <div class="detailrow"><span>الهاتف</span><b>${o.phone}</b></div>
+  <div class="detailrow"><span>المحافظة</span><b>${o.governorate||"المنيا"}</b></div>
+  <div class="detailrow"><span>المركز</span><b>${o.area||""}</b></div>
+  ${o.village?`<div class="detailrow"><span>القرية</span><b>${o.village}</b></div>`:""}
+  <div class="detailrow"><span>العنوان بالتفصيل</span><b>${o.address}</b></div>
+ </div>
+ <div class="detailbox">
+  <h4>المنتجات المطلوبة</h4>
+  ${items||"لا توجد تفاصيل منتجات"}
+ </div>
+ <div class="detailbox">
+  <h4>بيانات الدفع</h4>
+  <div class="detailrow"><span>طريقة الدفع</span><b>${o.payment}</b></div>
+  ${o.reference?`<div class="detailrow"><span>رقم العملية</span><b>${o.reference}</b></div>`:""}
+  <div class="detailrow"><span>ملاحظات العميل</span><b>${o.notes||"لا توجد"}</b></div>
+ </div>
+ <div class="detailrow"><span>التوصيل</span><b>${money(o.delivery)}</b></div>
+ <div class="total"><span>الإجمالي النهائي</span><span>${money(total(o))}</span></div>
+ <p style="text-align:center;margin-top:15px;color:#aaa">حالة الطلب: ${o.status}</p>
+ <button class="btn green" onclick="changeStatus(${i},'مقبول');closeDetails()">قبول الطلب</button>
+ <button class="btn red" onclick="changeStatus(${i},'مرفوض');closeDetails()">رفض الطلب</button>
+ `;
+ document.getElementById("detailsModal").classList.add("show");
+}
+
+function closeDetails(){
+ document.getElementById("detailsModal").classList.remove("show");
+}
+
+function changeStatus(i,s){
+ data.orders[i].status=s;
+ save("orders");
+ renderOrders();
+ toast("تم تحديث حالة الطلب");
+}
+
+function renderProducts(){
+ document.getElementById("productsList").innerHTML=data.products.map((p,i)=>`
+ <div class="product">
+ <div>
+ <strong>${p.name}</strong><br>
+ <small>${p.category} - ${money(p.price)}</small>
+ </div>
+ <div>
+ <button class="btn gold" onclick="editProduct(${i})">تعديل</button>
+ <button class="btn red" onclick="deleteProduct(${i})">حذف</button>
+ </div>
+ </div>`).join("")||"لا توجد منتجات";
+ document.getElementById("pcat").innerHTML=data.categories.map(c=>`<option>${c}</option>`).join("");
+}
+
+function addProduct(){
+ let name=document.getElementById("pname").value.trim();
+ let price=Number(document.getElementById("pprice").value);
+ let category=document.getElementById("pcat").value;
+ let image=document.getElementById("pimage").value.trim();
+ if(!name||price<=0)return toast("اكتب اسم المنتج والسعر");
+ data.products.push({name,price,category,image});
+ save("products");renderProducts();
+ document.getElementById("pname").value="";
+ document.getElementById("pprice").value="";
+ document.getElementById("pimage").value="";
+ toast("تمت إضافة المنتج");
+}
+
+function editProduct(i){
+ let p=data.products[i];
+ let name=prompt("اسم المنتج",p.name);
+ if(name===null)return;
+ let price=prompt("السعر",p.price);
+ if(price===null)return;
+ let category=prompt("القسم",p.category);
+ if(category===null)return;
+ let image=prompt("رابط الصورة",p.image||"");
+ data.products[i]={name,price:Number(price),category,image};
+ save("products");renderProducts();toast("تم تعديل المنتج");
+}
+
+function deleteProduct(i){
+ if(!confirm("هل تريد حذف المنتج؟"))return;
+ data.products.splice(i,1);
+ save("products");renderProducts();toast("تم حذف المنتج");
+}
+
+function renderCategories(){
+ document.getElementById("categoryList").innerHTML=data.categories.map((c,i)=>`
+ <div class="product">
+ <strong>${c}</strong>
+ <button class="btn red" onclick="deleteCategory(${i})">حذف القسم</button>
+ </div>`).join("");
+ document.getElementById("pcat").innerHTML=data.categories.map(c=>`<option>${c}</option>`).join("");
+}
+
+function addCategory(){
+ let c=document.getElementById("newCategory").value.trim();
+ if(!c)return toast("اكتب اسم القسم");
+ if(data.categories.includes(c))return toast("القسم موجود بالفعل");
+ data.categories.push(c);save("categories");
+ document.getElementById("newCategory").value="";
+ renderCategories();toast("تمت إضافة القسم");
+}
+
+function deleteCategory(i){
+ if(!confirm("حذف القسم؟"))return;
+ data.categories.splice(i,1);save("categories");
+ renderCategories();toast("تم حذف القسم");
+}
+
+function fillSettings(){
+ let s=data.settings;
+ document.getElementById("sname").value=s.name;
+ document.getElementById("sphone").value=s.phone;
+ document.getElementById("svodafone").value=s.vodafone;
+ document.getElementById("saddress").value=s.address;
+ document.getElementById("swelcome").value=s.welcome;
+ document.getElementById("areas").value=s.areas;
+ document.getElementById("deliveryFee").value=s.fee;
+}
+
+function saveSettings(){
+ data.settings={
+  name:document.getElementById("sname").value,
+  phone:document.getElementById("sphone").value,
+  vodafone:document.getElementById("svodafone").value,
+  address:document.getElementById("saddress").value,
+  welcome:document.getElementById("swelcome").value,
+  areas:document.getElementById("areas").value,
+  fee:Number(document.getElementById("deliveryFee").value)
+ };
+ save("settings");toast("تم حفظ الإعدادات على هذا الجهاز");
+}
+
+renderOrders();
+renderProducts();
+renderCategories();
+fillSettings();
+</script>
+
+</body>
+                                    </html>
