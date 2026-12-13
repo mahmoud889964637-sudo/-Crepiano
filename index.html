@@ -89,7 +89,7 @@ footer{text-align:center;color:#888;padding:25px 12px;border-top:1px solid #ffff
   <div class="full"><label>ملاحظات إضافية (اختياري)</label><input id="notes" placeholder="أي تفاصيل تحب تضيفها"></div>
   <button class="btn full" type="submit">تأكيد الطلب عبر واتساب</button>
  </form>
- <p class="hint">سيتم حفظ نسخة تجريبية من الطلب على نفس الجهاز، ثم فتح واتساب لإرسال الطلب للمطعم. المزامنة بين الأجهزة ستُفعّل بعد ربط قاعدة البيانات.</p>
+ <p class="hint">يتم تسجيل الطلب في قاعدة بيانات المطعم ثم فتح واتساب لإرساله. متابعة الطلبات المحفوظة على هذا الجهاز متاحة من زر «طلباتي».</p>
 </div></div>
 
 <div class="overlay" id="ordersOverlay" onclick="if(event.target===this)closeMyOrders()"><div class="sheet">
@@ -100,87 +100,107 @@ footer{text-align:center;color:#888;padding:25px 12px;border-top:1px solid #ffff
   <button class="btn" onclick="loadMyOrders()">عرض</button>
  </div>
  <div id="ordersResults"></div>
- <p class="hint">ملاحظة: دي نسخة أولية محلية. الطلبات تظهر على نفس المتصفح والجهاز فقط، وبعد ربط Firebase هتظهر من أي جهاز.</p>
+ <p class="hint">يعرض هذا القسم الطلبات التي تم إنشاؤها من هذا الجهاز. بيانات الطلبات الكاملة وإدارة حالتها متاحة للمطعم من لوحة الإدارة.</p>
 </div></div>
 
 <div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
 <script>
-const WA='201103422594';
-const menu=[
- {category:'الكريب',items:[['كريب فراخ',85,'كريب محشو بالفراخ والصوص'],['كريب ميكس',105,'تشكيلة لحوم وفراخ'],['كريب سجق',90,'سجق متبل مع الإضافات'],['كريب بطاطس',65,'بطاطس وصوصات'] ]},
- {category:'البيتزا',items:[['بيتزا مارغريتا',90,'جبنة ومكونات كلاسيكية'],['بيتزا فراخ',120,'فراخ وجبنة وصوص'],['بيتزا ميكس',140,'تشكيلة مميزة'],['بيتزا خضار',95,'خضروات طازجة وجبنة']]},
- {category:'البروست',items:[['وجبة بروست 4 قطع',150,'دجاج مقرمش مع الإضافات'],['وجبة بروست 8 قطع',270,'وجبة عائلية'],['ستربس',110,'قطع دجاج مقرمشة']]},
- {category:'الفراخ المشوية',items:[['ربع فرخة مشوية',115,'مع الأرز والسلطة'],['نصف فرخة مشوية',210,'وجبة مشوية مميزة'],['فرخة مشوية كاملة',390,'تكفي العائلة']]},
- {category:'الحلويات',items:[['كريب شوكولاتة',65,'حلوى بالشوكولاتة'],['وافل شوكولاتة',70,'وافل بصوص الشوكولاتة'],['بان كيك',75,'بان كيك بصوص حسب الاختيار']]},
- {category:'الإضافات',items:[['بطاطس',30,''],['أرز',25,''],['عيش كيزر',10,''],['مايونيز',10,''],['كاتشب',5,''],['صوص إضافي',10,'']]}
-];
-let active=menu[0].category,cart=[];
-const fees={'العدوة':50,'مغاغة':100,'القرى المجاورة':80};
-const money=n=>`${n.toLocaleString('ar-EG')} ج`;
 
+const SUPABASE_URL='https://ywconhdklwlmrklurmih.supabase.co';
+const SUPABASE_KEY='sb_publishable_WJFrzw7L7eJRTJ6Baj38TA_BEMraGVr';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const WA_DEFAULT='201103422594';
+let WA=WA_DEFAULT;
+let menu=[];
+let active='',cart=[],restaurantSettings={};
+const fees={'العدوة':50,'مغاغة':100,'القرى المجاورة':80};
+const money=n=>Number(n||0).toLocaleString('ar-EG')+' ج';
 const ORDERS_KEY='kerpiano_orders_v1';
 function getSavedOrders(){try{return JSON.parse(localStorage.getItem(ORDERS_KEY)||'[]')}catch(e){return []}}
 function saveOrderRecord(order){const all=getSavedOrders();all.unshift(order);localStorage.setItem(ORDERS_KEY,JSON.stringify(all))}
+function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)}
+async function loadStoreData(){
+ try{
+  const [cr,pr,sr]=await Promise.all([
+   db.from('categories').select('*').order('created_at',{ascending:true}),
+   db.from('products').select('*').eq('available',true).order('created_at',{ascending:false}),
+   db.from('restaurant_settings').select('*').eq('id',1).maybeSingle()
+  ]);
+  if(cr.error)throw cr.error;if(pr.error)throw pr.error;
+  const cats=cr.data||[],products=pr.data||[];
+  if(cats.length){
+   menu=cats.map(c=>({category:c.name,categoryId:c.id,items:products.filter(p=>p.category_id===c.id).map(p=>({id:p.id,name:p.name,price:Number(p.price),description:'',image:p.image||''}))})).filter(c=>c.items.length);
+  }
+  if(sr.data){restaurantSettings=sr.data;if(sr.data.phone)WA=String(sr.data.phone).replace(/\D/g,'').replace(/^0/,'20');}
+  if(!menu.length){document.getElementById('products').innerHTML='<div class="empty">قائمة الطعام غير متاحة حاليًا. يرجى المحاولة لاحقًا.</div>';return}
+  active=menu[0].category;renderCats();renderProducts();
+  if(restaurantSettings.vodafone)document.querySelector('#vodafoneBox strong').textContent='فودافون كاش: '+restaurantSettings.vodafone;
+  if(restaurantSettings.welcome)document.querySelector('.heroBox p').innerHTML='<b>'+escapeHTML(restaurantSettings.welcome)+'</b><br>في كربيانو، كل لقمة ليها حكاية، وكل وجبة معمولة بمذاق يستاهل التجربة.';
+ }catch(err){console.error(err);toast('تعذر الاتصال بقاعدة البيانات، تحقق من إعدادات Supabase');}
+}
 function openMyOrders(){
  document.getElementById('ordersOverlay').classList.add('show');
  const last=localStorage.getItem('kerpiano_last_phone')||'';
- document.getElementById('ordersPhone').value=last;
- document.getElementById('ordersResults').innerHTML='';
+ document.getElementById('ordersPhone').value=last;document.getElementById('ordersResults').innerHTML='';
  if(last)loadMyOrders();
 }
 function closeMyOrders(){document.getElementById('ordersOverlay').classList.remove('show')}
-function escapeHTML(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function loadMyOrders(){
- const phone=document.getElementById('ordersPhone').value.trim();
- const box=document.getElementById('ordersResults');
+ const phone=document.getElementById('ordersPhone').value.trim(),box=document.getElementById('ordersResults');
  if(!/^01[0125][0-9]{8}$/.test(phone)){box.innerHTML='<div class="empty">اكتب رقم موبايل مصري صحيح.</div>';return}
  localStorage.setItem('kerpiano_last_phone',phone);
  const mine=getSavedOrders().filter(o=>o.phone===phone);
- if(!mine.length){box.innerHTML='<div class="empty">مفيش طلبات مسجلة بالرقم ده على الجهاز الحالي.</div>';return}
+ if(!mine.length){box.innerHTML='<div class="empty">مفيش طلبات محفوظة على الجهاز ده بالرقم ده. طلباتك محفوظة في قاعدة بيانات المطعم.</div>';return}
  box.innerHTML='<div class="ordersList">'+mine.map(o=>{
-   const stages=['تم استلام الطلب','تم قبول الطلب','جاري التحضير','خرج للتوصيل','تم التسليم'];
-   const idx=stages.indexOf(o.status);
-   const rejected=o.status==='تم رفض الطلب';
-   const progress=stages.map((s,i)=>`<span class="${!rejected&&idx>=i?'done':''}"></span>`).join('');
-   return `<article class="orderCard">
-    <div class="orderTop"><span class="orderId">طلب #${escapeHTML(o.id)}</span><span class="orderStatus">${escapeHTML(o.status)}</span></div>
-    <div class="orderMeta">التاريخ: ${escapeHTML(o.date)}<br>منطقة التوصيل: ${escapeHTML(o.area)}${o.village?' - '+escapeHTML(o.village):''}<br>الإجمالي: <b style="color:var(--gold2)">${Number(o.total).toLocaleString('ar-EG')} جنيه</b></div>
-    <div class="orderItems">${o.items.map(it=>`${escapeHTML(it.name)} × ${Number(it.qty)} — ${Number(it.price*it.qty).toLocaleString('ar-EG')} ج`).join('<br>')}</div>
-    ${rejected?'<div class="statusNote">تم رفض الطلب من المطعم.</div>':`<div class="progressTrack">${progress}</div>`}
-   </article>`;
+  const stages=['جديد','مقبول','قيد التحضير','خرج للتوصيل','مكتمل'],idx=stages.indexOf(o.status),rejected=o.status==='مرفوض';
+  const progress=stages.map((s,i)=>'<span class="'+(!rejected&&idx>=i?'done':'')+'"></span>').join('');
+  return '<article class="orderCard"><div class="orderTop"><span class="orderId">طلب #'+escapeHTML(o.id)+'</span><span class="orderStatus">'+escapeHTML(o.status)+'</span></div><div class="orderMeta">التاريخ: '+escapeHTML(o.date)+'<br>منطقة التوصيل: '+escapeHTML(o.area)+(o.village?' - '+escapeHTML(o.village):'')+'<br>الإجمالي: <b style="color:var(--gold2)">'+Number(o.total).toLocaleString('ar-EG')+' جنيه</b></div><div class="orderItems">'+o.items.map(it=>escapeHTML(it.name)+' × '+Number(it.qty)+' — '+Number(it.price*it.qty).toLocaleString('ar-EG')+' ج').join('<br>')+'</div>'+(rejected?'<div class="statusNote">تم رفض الطلب من المطعم.</div>':'<div class="progressTrack">'+progress+'</div>')+'</article>';
  }).join('')+'</div>';
 }
-
-function renderCats(){document.getElementById('categories').innerHTML=menu.map(c=>`<button class="cat ${c.category===active?'active':''}" onclick="active='${c.category}';renderCats();renderProducts()">${c.category}</button>`).join('')}
-function renderProducts(){let c=menu.find(x=>x.category===active);document.getElementById('products').innerHTML=c.items.map((p,i)=>`<article class="card"><div class="foodPhoto">✦</div><div class="cardBody"><h3>${p[0]}</h3><div class="desc">${p[2]||'إضافة على طلبك'}</div><div class="priceRow"><span class="price">${money(p[1])}</span><button class="add" onclick="addItem('${c.category}',${i})">+ أضف</button></div></div></article>`).join('')}
-function addItem(cat,i){let p=menu.find(x=>x.category===cat).items[i];let found=cart.find(x=>x.name===p[0]);if(found)found.qty++;else cart.push({name:p[0],price:p[1],qty:1});updateCart();toast('اتضاف للسلة')}
+function renderCats(){
+ document.getElementById('categories').innerHTML=menu.map(c=>'<button class="cat '+(c.category===active?'active':'')+'" onclick="active='+JSON.stringify(c.category)+';renderCats();renderProducts()">'+escapeHTML(c.category)+'</button>').join('');
+}
+function renderProducts(){
+ const c=menu.find(x=>x.category===active);if(!c)return;
+ document.getElementById('products').innerHTML=c.items.map((p,i)=>'<article class="card"><div class="foodPhoto">'+(p.image?'<img src="'+escapeHTML(p.image)+'" alt="'+escapeHTML(p.name)+'" loading="lazy">':'✦')+'</div><div class="cardBody"><h3>'+escapeHTML(p.name)+'</h3><div class="desc">'+escapeHTML(p.description||'اختار إضافتك المفضلة')+'</div><div class="priceRow"><span class="price">'+money(p.price)+'</span><button class="add" onclick="addItem('+JSON.stringify(c.category)+','+i+')">+ أضف</button></div></div></article>').join('')||'<div class="empty">لا توجد منتجات في هذا القسم حاليًا.</div>';
+}
+function addItem(cat,i){let p=menu.find(x=>x.category===cat).items[i],found=cart.find(x=>x.id===p.id);if(found)found.qty++;else cart.push({id:p.id,name:p.name,price:p.price,qty:1});updateCart();toast('اتضاف للسلة')}
 function subtotal(){return cart.reduce((s,x)=>s+x.price*x.qty,0)}
 function fee(){return fees[document.getElementById('area').value]||0}
-function updateCart(){document.getElementById('cartCount').textContent=cart.reduce((s,x)=>s+x.qty,0);document.getElementById('floatTotal').textContent=subtotal();document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>`<div class="cartLine"><div><b>${x.name}</b><br><span class="price">${money(x.price)}</span></div><div class="qty"><button onclick="changeQty(${i},-1)">−</button><b>${x.qty}</b><button onclick="changeQty(${i},1)">+</button></div><b>${money(x.price*x.qty)}</b></div>`).join(''):'<div class="empty">السلة فاضية، اختار أكلك الأول.</div>';let f=fee();document.getElementById('subtotal').textContent=money(subtotal());document.getElementById('deliveryFee').textContent=document.getElementById('area').value?money(f):'يحدد عند اختيار المنطقة';document.getElementById('grandTotal').textContent=money(subtotal()+f)}
+function updateCart(){
+ document.getElementById('cartCount').textContent=cart.reduce((s,x)=>s+x.qty,0);document.getElementById('floatTotal').textContent=subtotal();
+ document.getElementById('cartItems').innerHTML=cart.length?cart.map((x,i)=>'<div class="cartLine"><div><b>'+escapeHTML(x.name)+'</b><br><span class="price">'+money(x.price)+'</span></div><div class="qty"><button onclick="changeQty('+i+',-1)">−</button><b>'+x.qty+'</b><button onclick="changeQty('+i+',1)">+</button></div><b>'+money(x.price*x.qty)+'</b></div>').join(''):'<div class="empty">السلة فاضية، اختار أكلك الأول.</div>';
+ let f=fee();document.getElementById('subtotal').textContent=money(subtotal());document.getElementById('deliveryFee').textContent=document.getElementById('area').value?money(f):'يحدد عند اختيار المنطقة';document.getElementById('grandTotal').textContent=money(subtotal()+f);
+}
 function changeQty(i,d){cart[i].qty+=d;if(cart[i].qty<=0)cart.splice(i,1);updateCart()}
-function openCart(){document.getElementById('cartOverlay').classList.add('show');updateCart()}function closeCart(){document.getElementById('cartOverlay').classList.remove('show')}
-function toast(t){let e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',1800)}
+function openCart(){document.getElementById('cartOverlay').classList.add('show');updateCart()}
+function closeCart(){document.getElementById('cartOverlay').classList.remove('show')}
 document.getElementById('area').addEventListener('change',()=>{document.getElementById('villageWrap').style.display=document.getElementById('area').value==='القرى المجاورة'?'block':'none';updateCart()});
 document.getElementById('payment').addEventListener('change',()=>document.getElementById('vodafoneBox').classList.toggle('show',document.getElementById('payment').value==='فودافون كاش'));
-document.getElementById('orderForm').addEventListener('submit',e=>{e.preventDefault();if(!cart.length){toast('السلة فاضية');return}let area=document.getElementById('area').value;if(!area){toast('اختار منطقة التوصيل');return}let village=document.getElementById('village').value.trim();if(area==='القرى المجاورة'&&!village){toast('اكتب اسم القرية');return}let pay=document.getElementById('payment').value,tx=document.getElementById('transaction').value.trim();if(pay==='فودافون كاش'&&!tx){toast('اكتب رقم العملية');return}
-let lines=cart.map(x=>`• ${x.name} × ${x.qty} = ${x.price*x.qty} جنيه`).join('%0A');let name=document.getElementById('customerName').value.trim(),phone=document.getElementById('phone').value.trim(),address=document.getElementById('address').value.trim(),note=document.getElementById('notes').value.trim();let delivery=fees[area],total=subtotal()+delivery;
-let msg=`طلب جديد من كربيانو%0Aالاسم: ${encodeURIComponent(name)}%0Aالموبايل: ${encodeURIComponent(phone)}%0Aالمحافظة: المنيا%0Aالمنطقة: ${encodeURIComponent(area)} ${encodeURIComponent(village)}%0Aالعنوان: ${encodeURIComponent(address)}%0A----------------%0A${lines}%0Aقيمة المنتجات: ${subtotal()} جنيه%0Aالتوصيل: ${delivery} جنيه%0Aالإجمالي: ${total} جنيه%0Aالدفع: ${encodeURIComponent(pay)}%0Aرقم العملية: ${encodeURIComponent(tx||'لا يوجد')}%0Aملاحظات: ${encodeURIComponent(note||'لا يوجد')}`;
-
-const orderId='KP'+Date.now().toString().slice(-8);
-const orderRecord={
- id:orderId,date:new Date().toLocaleString('ar-EG'),name,phone,area,village,address,
- payment:pay,transaction:tx||'',items:cart.map(x=>({name:x.name,price:x.price,qty:x.qty})),
- subtotal:subtotal(),delivery,total,notes:note,status:'تم استلام الطلب'
-};
-saveOrderRecord(orderRecord);
-localStorage.setItem('kerpiano_last_phone',phone);
-window.open(`https://wa.me/${WA}?text=${msg}%0Aرقم الطلب: ${orderId}`,'_blank');
-toast('تم تسجيل الطلب على هذا الجهاز');
+document.getElementById('orderForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(!cart.length)return toast('السلة فاضية');
+ const area=document.getElementById('area').value;if(!area)return toast('اختار منطقة التوصيل');
+ const village=document.getElementById('village').value.trim();if(area==='القرى المجاورة'&&!village)return toast('اكتب اسم القرية');
+ const pay=document.getElementById('payment').value,tx=document.getElementById('transaction').value.trim();if(pay==='فودافون كاش'&&!tx)return toast('اكتب رقم العملية');
+ const name=document.getElementById('customerName').value.trim(),phone=document.getElementById('phone').value.trim(),address=document.getElementById('address').value.trim(),note=document.getElementById('notes').value.trim();
+ const delivery=fee(),sub=subtotal(),total=sub+delivery,items=cart.map(x=>({name:x.name,price:x.price,qty:x.qty}));
+ const orderRecord={id:'KP'+Date.now().toString().slice(-8),date:new Date().toLocaleString('ar-EG'),name,phone,area,village,address,payment:pay,transaction:tx||'',items,subtotal:sub,delivery,total,notes:note,status:'جديد'};
+ const payload={customer_name:name,phone,governorate:'المنيا',area,village,address,payment_method:pay,payment_reference:tx||null,notes:note||null,items,delivery_fee:delivery,total,status:'جديد'};
+ const {error}=await db.from('orders').insert(payload);
+ if(error){console.error(error);toast('لم يتم تسجيل الطلب: '+error.message);return}
+ saveOrderRecord(orderRecord);localStorage.setItem('kerpiano_last_phone',phone);
+ const lines=items.map(x=>'• '+x.name+' × '+x.qty+' = '+(x.price*x.qty)+' جنيه').join('%0A');
+ const msg='طلب جديد من كربيانو%0Aالاسم: '+encodeURIComponent(name)+'%0Aالموبايل: '+encodeURIComponent(phone)+'%0Aالمحافظة: المنيا%0Aالمنطقة: '+encodeURIComponent(area+' '+village)+'%0Aالعنوان: '+encodeURIComponent(address)+'%0A----------------%0A'+lines+'%0Aقيمة المنتجات: '+sub+' جنيه%0Aالتوصيل: '+delivery+' جنيه%0Aالإجمالي: '+total+' جنيه%0Aالدفع: '+encodeURIComponent(pay)+'%0Aرقم العملية: '+encodeURIComponent(tx||'لا يوجد')+'%0Aملاحظات: '+encodeURIComponent(note||'لا يوجد');
+ window.open('https://wa.me/'+WA+'?text='+msg+'%0Aرقم الطلب: '+orderRecord.id,'_blank');
+ toast('تم تسجيل الطلب في قاعدة بيانات المطعم');cart=[];updateCart();document.getElementById('orderForm').reset();document.getElementById('vodafoneBox').classList.remove('show');document.getElementById('villageWrap').style.display='none';
 });
-renderCats();renderProducts();updateCart();
+updateCart();loadStoreData();
 let deferredPrompt;const installBtn=document.getElementById('installBtn');
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn.hidden=false});
 installBtn.addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.hidden=true});
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+
 </script>
 </body></html>
