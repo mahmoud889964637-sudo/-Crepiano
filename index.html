@@ -188,12 +188,13 @@ document.getElementById('orderForm').addEventListener('submit',async e=>{
  const delivery=fee(),sub=subtotal(),total=sub+delivery,items=cart.map(x=>({name:x.name,price:x.price,qty:x.qty}));
  const orderRecord={id:'KP'+Date.now().toString().slice(-8),date:new Date().toLocaleString('ar-EG'),name,phone,area,village,address,payment:pay,transaction:tx||'',items,subtotal:sub,delivery,total,notes:note,status:'جديد'};
  const payload={customer_name:name,phone,governorate:'المنيا',area,village,address,payment_method:pay,payment_reference:tx||null,notes:note||null,items,delivery_fee:delivery,total,status:'جديد'};
+ const waTab=window.open('about:blank','_blank');
  const {error}=await db.from('orders').insert(payload);
- if(error){console.error(error);toast('لم يتم تسجيل الطلب: '+error.message);return}
+ if(error){if(waTab)waTab.close();console.error(error);toast('لم يتم تسجيل الطلب: '+error.message);return}
  saveOrderRecord(orderRecord);localStorage.setItem('kerpiano_last_phone',phone);
  const lines=items.map(x=>'• '+x.name+' × '+x.qty+' = '+(x.price*x.qty)+' جنيه').join('%0A');
  const msg='طلب جديد من كربيانو%0Aالاسم: '+encodeURIComponent(name)+'%0Aالموبايل: '+encodeURIComponent(phone)+'%0Aالمحافظة: المنيا%0Aالمنطقة: '+encodeURIComponent(area+' '+village)+'%0Aالعنوان: '+encodeURIComponent(address)+'%0A----------------%0A'+lines+'%0Aقيمة المنتجات: '+sub+' جنيه%0Aالتوصيل: '+delivery+' جنيه%0Aالإجمالي: '+total+' جنيه%0Aالدفع: '+encodeURIComponent(pay)+'%0Aرقم العملية: '+encodeURIComponent(tx||'لا يوجد')+'%0Aملاحظات: '+encodeURIComponent(note||'لا يوجد');
- window.open('https://wa.me/'+WA+'?text='+msg+'%0Aرقم الطلب: '+orderRecord.id,'_blank');
+ const waUrl='https://wa.me/'+WA+'?text='+msg+'%0Aرقم الطلب: '+orderRecord.id;if(waTab)waTab.location.href=waUrl;else window.location.href=waUrl;
  toast('تم تسجيل الطلب في قاعدة بيانات المطعم');cart=[];updateCart();document.getElementById('orderForm').reset();document.getElementById('vodafoneBox').classList.remove('show');document.getElementById('villageWrap').style.display='none';
 });
 updateCart();loadStoreData();
