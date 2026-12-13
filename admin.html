@@ -283,6 +283,8 @@ body:not(.admin-ready) .sidebar,body:not(.admin-ready) .main{visibility:hidden}
 const SUPABASE_URL='https://ywconhdklwlmrklurmih.supabase.co';
 const SUPABASE_KEY='sb_publishable_WJFrzw7L7eJRTJ6Baj38TA_BEMraGVr';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+// عميل قراءة عام للأقسام حتى لا تتأثر قراءتها بجلسة الأدمن وسياسات authenticated.
+const publicDb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 let data={categories:[],products:[],orders:[],settings:{}};
 let currentUser=null;
 const $=id=>document.getElementById(id);
@@ -295,7 +297,7 @@ function statusClass(s){if(s==='جديد')return'new';if(s==='مرفوض')return
 function mapOrder(o){return {id:o.id,order_number:o.order_number,name:o.customer_name,phone:o.phone,governorate:o.governorate,area:o.area,village:o.village,address:o.address,payment:o.payment_method,reference:o.payment_reference,notes:o.notes,items:Array.isArray(o.items)?o.items:[],delivery:Number(o.delivery_fee||0),status:o.status,created_at:o.created_at,total:Number(o.total||0)}}
 async function loadAll(){
  const [c,p,o,s]=await Promise.all([
-  db.from('categories').select('*').order('created_at',{ascending:true}),
+  publicDb.from('categories').select('*').order('created_at',{ascending:true}),
   db.from('products').select('*').order('created_at',{ascending:false}),
   db.from('orders').select('*').order('created_at',{ascending:false}),
   db.from('restaurant_settings').select('*').eq('id',1).maybeSingle()
@@ -345,7 +347,7 @@ function renderCategories(){
  $('categoryList').innerHTML=data.categories.map((c,i)=>'<div class="product"><strong>'+esc(c.name)+'</strong><button class="btn red" onclick="deleteCategory('+i+')">حذف القسم</button></div>').join('')||'لا توجد أقسام';
  $('pcat').innerHTML=data.categories.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
 }
-async function addCategory(){const name=$('newCategory').value.trim();if(!name)return toast('اكتب اسم القسم');const {error}=await db.from('categories').insert({name});if(error)return toast('تعذرت إضافة القسم: '+error.message);$('newCategory').value='';await loadAll();toast('تمت إضافة القسم')}
+async function addCategory(){const name=$('newCategory').value.trim();if(!name)return toast('اكتب اسم القسم');if(data.categories.some(c=>String(c.name||'').trim().toLocaleLowerCase()===name.toLocaleLowerCase()))return toast('القسم موجود بالفعل، اختر اسمًا آخر');const {error}=await db.from('categories').insert({name});if(error){if(error.code==='23505'||/categories_name_key|duplicate key/i.test(error.message||'')){await loadAll().catch(e=>console.error('تعذر تحديث الأقسام:',e));return toast('القسم موجود بالفعل في المنيو');}return toast('تعذرت إضافة القسم: '+error.message)}$('newCategory').value='';await loadAll();toast('تمت إضافة القسم')}
 async function deleteCategory(i){const c=data.categories[i];if(!confirm('حذف القسم؟'))return;const {error}=await db.from('categories').delete().eq('id',c.id);if(error)return toast('تعذر حذف القسم: '+error.message);await loadAll();toast('تم حذف القسم')}
 function fillSettings(){const s=data.settings;$('sname').value=s.name||'';$('sphone').value=s.phone||'';$('svodafone').value=s.vodafone||'';$('saddress').value=s.address||'';$('swelcome').value=s.welcome||'';$('areas').value=s.delivery_areas||'';$('deliveryFee').value=s.delivery_fee??0}
 async function saveSettings(){
