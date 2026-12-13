@@ -159,13 +159,13 @@ function loadMyOrders(){
   return '<article class="orderCard"><div class="orderTop"><span class="orderId">طلب #'+escapeHTML(o.id)+'</span><span class="orderStatus">'+escapeHTML(o.status)+'</span></div><div class="orderMeta">التاريخ: '+escapeHTML(o.date)+'<br>منطقة التوصيل: '+escapeHTML(o.area)+(o.village?' - '+escapeHTML(o.village):'')+'<br>الإجمالي: <b style="color:var(--gold2)">'+Number(o.total).toLocaleString('ar-EG')+' جنيه</b></div><div class="orderItems">'+o.items.map(it=>escapeHTML(it.name)+' × '+Number(it.qty)+' — '+Number(it.price*it.qty).toLocaleString('ar-EG')+' ج').join('<br>')+'</div>'+(rejected?'<div class="statusNote">تم رفض الطلب من المطعم.</div>':'<div class="progressTrack">'+progress+'</div>')+'</article>';
  }).join('')+'</div>';
 }
-function renderCats(){
- document.getElementById('categories').innerHTML=menu.map(c=>'<button class="cat '+(c.category===active?'active':'')+'" onclick="active=\''+c.category.replace(/'/g,\"\\\\'\")+'\';renderCats();renderProducts()">'+escapeHTML(c.category)+'</button>').join('');
-}
+function selectCategory(i){if(!menu[i])return;active=menu[i].category;renderCats();renderProducts()}
+function renderCats(){document.getElementById('categories').innerHTML=menu.map((c,i)=>'<button class="cat '+(c.category===active?'active':'')+'" onclick="selectCategory('+i+')">'+escapeHTML(c.category)+'</button>').join('')}
 function renderProducts(){
- const c=menu.find(x=>x.category===active);if(!c)return;
- document.getElementById('products').innerHTML=c.items.map((p,i)=>'<article class="card"><div class="foodPhoto">'+(p.image?'<img src="'+escapeHTML(p.image)+'" alt="'+escapeHTML(p.name)+'" loading="lazy">':'✦')+'</div><div class="cardBody"><h3>'+escapeHTML(p.name)+'</h3><div class="desc">'+escapeHTML(p.description||'اختار إضافتك المفضلة')+'</div><div class="priceRow"><span class="price">'+money(p.price)+'</span><button class="add" onclick="addItem(\''+c.category.replace(/'/g,\"\\\\'\")+'\','+i+')">+ أضف</button></div></div></article>').join('')||'<div class="empty">لا توجد منتجات في هذا القسم حاليًا.</div>';
+ const c=menu.find(x=>x.category===active);if(!c)return;const ci=menu.indexOf(c);
+ document.getElementById('products').innerHTML=c.items.map((p,i)=>'<article class="card"><div class="foodPhoto">'+(p.image?'<img src="'+escapeHTML(p.image)+'" alt="'+escapeHTML(p.name)+'" loading="lazy">':'✦')+'</div><div class="cardBody"><h3>'+escapeHTML(p.name)+'</h3><div class="desc">'+escapeHTML(p.description||'اختار إضافتك المفضلة')+'</div><div class="priceRow"><span class="price">'+money(p.price)+'</span><button class="add" onclick="addItemByIndex('+ci+','+i+')">+ أضف</button></div></div></article>').join('')||'<div class="empty">لا توجد منتجات في هذا القسم حاليًا.</div>';
 }
+function addItemByIndex(ci,i){const c=menu[ci];if(!c||!c.items[i])return;const p=c.items[i],found=cart.find(x=>x.id===p.id);if(found)found.qty++;else cart.push({id:p.id,name:p.name,price:p.price,qty:1});updateCart();toast('اتضاف للسلة')}
 function addItem(cat,i){let p=menu.find(x=>x.category===cat).items[i],found=cart.find(x=>x.id===p.id);if(found)found.qty++;else cart.push({id:p.id,name:p.name,price:p.price,qty:1});updateCart();toast('اتضاف للسلة')}
 function subtotal(){return cart.reduce((s,x)=>s+x.price*x.qty,0)}
 function fee(){return fees[document.getElementById('area').value]||0}
