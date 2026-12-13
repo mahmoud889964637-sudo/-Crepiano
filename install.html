@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090909">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>تثبيت كربيانو | Crepiano</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px;background:radial-gradient(circle at top,#38250d,#090909 55%);color:#fff;font-family:Tahoma,Arial,sans-serif}.panel{width:min(100%,440px);padding:28px;border:1px solid #c99b4666;border-radius:24px;background:#151515;text-align:center;box-shadow:0 18px 60px #0009}.logo{width:116px;height:116px;object-fit:cover;border-radius:50%;border:2px solid #d7aa52}.title{color:#ffda83;margin:16px 0 8px}.desc{color:#ddd;line-height:1.9}.btn{display:block;width:100%;margin:18px 0 10px;padding:15px;border:0;border-radius:13px;background:linear-gradient(135deg,#ffdc83,#b87b1d);color:#201506;font-size:17px;font-weight:bold}.back{color:#ffda83;text-decoration:none;display:inline-block;margin-top:12px}.hint{font-size:13px;color:#bbb;line-height:1.9;text-align:right;margin-top:18px}
+</style>
+</head>
+<body>
+<main class="panel">
+<img class="logo" src="./icons/icon-192.png" alt="شعار كربيانو">
+<h1 class="title">ثبّت تطبيق كربيانو</h1>
+<p class="desc">ثبّت الموقع على شاشة هاتفك وافتحه كتطبيق مستقل للوصول إليه بسهولة.</p>
+<button class="btn" id="installBtn" type="button">تثبيت كربيانو</button>
+<p class="desc" id="status" aria-live="polite">إذا لم يظهر خيار التثبيت، استخدم قائمة المتصفح.</p>
+<div class="hint">
+<strong>على Android:</strong> افتح قائمة المتصفح ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».<br>
+<strong>على iPhone:</strong> افتح الموقع في Safari، واضغط مشاركة، ثم «إضافة إلى الشاشة الرئيسية».
+</div>
+<a class="back" href="./index.html">العودة إلى الموقع</a>
+</main>
+<script>
+let installPrompt=null;
+const btn=document.getElementById('installBtn');
+const status=document.getElementById('status');
+window.addEventListener('beforeinstallprompt',event=>{
+ event.preventDefault();
+ installPrompt=event;
+ btn.hidden=false;
+});
+btn.addEventListener('click',async()=>{
+ if(!installPrompt){
+  status.textContent='افتح قائمة المتصفح واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».';
+  return;
+ }
+ installPrompt.prompt();
+ const choice=await installPrompt.userChoice;
+ status.textContent=choice.outcome==='accepted'?'تم طلب تثبيت كربيانو.':'يمكنك تثبيته لاحقًا من قائمة المتصفح.';
+ installPrompt=null;
+});
+window.addEventListener('appinstalled',()=>{
+ status.textContent='تم تثبيت كربيانو بنجاح.';
+ btn.hidden=true;
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
